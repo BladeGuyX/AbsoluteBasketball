@@ -68,8 +68,10 @@ public sealed class AbilityScenario
     void CutPress(SkillCheckState c, bool ok)
     {
         if (c == null || !c.Active || c.Pressed) return;
-        float at = ok ? c.Dur - 1f / 120f : c.Dur * 0.35f;
-        if (c.T >= 0 && c.T + 1f / 60f >= at) { _inp.Pressed |= Btn.Shoot; _inp.Held |= Btn.Shoot; }
+        // v0.47: desde a v0.46 o aperto vale pelo ponteiro de ANTES do tick (= o c.T lido aqui). Aperta com ele a menos de
+        // meio tick do alvo — antes apertava até 1,5 tick antes e, com a janela de 0,04 s da ult do King, às vezes errava.
+        float at = ok ? c.Dur : c.Dur * 0.35f;
+        if (c.T >= 0 && c.T + 1f / 120f >= at) { _inp.Pressed |= Btn.Shoot; _inp.Held |= Btn.Shoot; }
     }
 
     IEnumerable<int> Run()
