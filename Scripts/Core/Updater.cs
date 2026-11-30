@@ -9,14 +9,19 @@ namespace AB;
 /// Atualização automática pelas Releases do GitHub (repositório público).
 /// - Ao abrir o menu: consulta a última release; se a tag for mais nova que <see cref="GameVersion.Number"/>, o botão
 ///   "Atualizar" do menu avisa.
-/// - Ao clicar: baixa o .zip da release para user://, escreve um script PowerShell que espera o jogo fechar, extrai por
-///   cima da pasta do .exe (guardando o tuning.json antigo como tuning.old.json, para os valores novos valerem) e abre
-///   o jogo de novo. Só instala na build exportada (rodando pela Godot apenas verifica).
+/// - Ao clicar: baixa o pacote da release do sistema atual para user:// (Windows: .zip; Linux: .tar.gz), escreve um
+///   script (PowerShell no Windows, sh no Linux) que espera o jogo fechar, extrai por cima da pasta do executável
+///   (guardando o tuning.json antigo como tuning.old.json, para os valores novos valerem) e abre o jogo de novo.
+///   Só instala na build exportada (rodando pela Godot apenas verifica).
 /// </summary>
 public partial class Updater : Node
 {
     public const string Repo = "BladeGuyX/AbsoluteBasketball";
-    public const string AssetName = "AbsoluteBasketball-windows.zip";
+    public const string WindowsAsset = "AbsoluteBasketball-windows.zip";
+    public const string LinuxAsset = "AbsoluteBasketball-linux.tar.gz";
+    static bool IsLinux => OS.GetName() is "Linux" or "FreeBSD";
+    /// <summary>O pacote da release que serve para este sistema.</summary>
+    public static string AssetName => IsLinux ? LinuxAsset : WindowsAsset;
 
     public enum St { Idle, Checking, UpToDate, Available, Downloading, Installing, Failed }
 
@@ -27,14 +32,14 @@ public partial class Updater : Node
     public float Progress { get; private set; }
     public event Action Changed;
 
-    /// <summary>Só a build exportada (Windows) se substitui; pela Godot apenas verifica.</summary>
-    public static bool CanInstall => OS.HasFeature("template") && OS.GetName() == "Windows";
+    /// <summary>Só a build exportada (Windows ou Linux) se substitui; pela Godot apenas verifica.</summary>
+    public static bool CanInstall => OS.HasFeature("template") && (OS.GetName() == "Windows" || IsLinux);
 
     HttpRequest _http;
     bool _downloading;
     string _assetUrl;
     long _assetSize;
-    string ZipPath => ProjectSettings.GlobalizePath("user://update.zip");
+    string ZipPath => ProjectSettings.GlobalizePath(IsLinux ? "user://update.tar.gz" : "user://update.zip");
 
     public override void _Ready()
     {
@@ -161,10 +166,11 @@ public partial class Updater : Node
         {
             string exe = OS.GetExecutablePath();
             string dir = Path.GetDirectoryName(exe);
-            string script = ProjectSettings.GlobalizePath("user://update.ps1");
-            File.WriteAllText(script, Script, new System.Text.UTF8Encoding(true));
             int pid = OS.GetProcessId();
             GD.Print($"[UPDATE] instalando v{Latest} em {dir}");
+            if (IsLinux) { InstallLinux(exe, dir, pid); return; }
+            string script = ProjectSettings.GlobalizePath("user://update.ps1");
+            File.WriteAllText(script, Script, new System.Text.UTF8Encoding(true));
             // Nunca passar argumento vazio: a Godot não põe aspas em "" e ele some da linha de comando — o PowerShell
             // via "-ExeArgs" sem valor, dava erro e fechava sem instalar nada (bug da v0.12 à v0.29).
             var args = new System.Collections.Generic.List<string>
@@ -180,6 +186,42 @@ public partial class Updater : Node
         }
         catch (Exception e) { Set(St.Failed, e.Message); }
     }
+
+    /// <summary>Linux: o mesmo instalador em sh (tar e kill estão em toda distribuição).</summary>
+    void InstallLinux(string exe, string dir, int pid)
+    {
+        string script = ProjectSettings.GlobalizePath("user://update.sh");
+        // o .cs pode ter fim de linha CRLF; o sh do Linux não aceita \r
+        File.WriteAllText(script, ScriptSh.Replace("\r", ""), new System.Text.UTF8Encoding(false));
+        var args = new System.Collections.Generic.List<string> { script, pid.ToString(), ZipPath, dir, exe, Latest ?? "?" };
+        if (Auto) args.Add("--print-version");
+        int child = OS.CreateProcess("/bin/sh", args.ToArray());
+        if (child <= 0) { Set(St.Failed, "não consegui iniciar o instalador"); return; }
+        GameRoot.QuitClean(this);
+    }
+
+    /// <summary>Instalador do Linux: $1 = pid do jogo, $2 = .tar.gz, $3 = pasta, $4 = executável, $5 = versão, $6 = args.
+    /// O .tar.gz tem a pasta AbsoluteBasketball/ na raiz (por isso o --strip-components=1).</summary>
+    const string ScriptSh = """
+#!/bin/sh
+PID="$1"; ARC="$2"; DIR="$3"; EXE="$4"; VER="$5"; EXTRA="$6"
+LOG="${TMPDIR:-/tmp}/AbsoluteBasketball-update.log"
+i=0
+while kill -0 "$PID" 2>/dev/null && [ $i -lt 120 ]; do sleep 0.5; i=$((i+1)); done
+sleep 1
+[ -f "$DIR/tuning.json" ] && mv -f "$DIR/tuning.json" "$DIR/tuning.old.json"
+if tar -xzf "$ARC" -C "$DIR" --strip-components=1; then
+    echo "OK v$VER $(date)" > "$LOG"
+    rm -f "$ARC"
+else
+    echo "ERRO $(date): falhou ao extrair $ARC" > "$LOG"
+fi
+chmod +x "$EXE" "$DIR/AbsoluteBasketball.sh" 2>/dev/null
+cd "$DIR" || exit 1
+if [ -n "$EXTRA" ]; then nohup "$EXE" -- "$EXTRA" >/dev/null 2>&1 &
+else nohup "$EXE" >/dev/null 2>&1 &
+fi
+""";
 
     /// <summary>Instalador: espera o jogo fechar, extrai por cima, guarda o tuning.json antigo e reabre o jogo.</summary>
     const string Script = """

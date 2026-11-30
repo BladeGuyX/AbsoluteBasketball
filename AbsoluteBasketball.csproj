@@ -6,12 +6,24 @@
     <Nullable>disable</Nullable>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
-  <!-- Steamworks.NET 2025.164.1 (standalone, Windows x64) — multiplayer pela Steam (Etapa 5). -->
-  <ItemGroup>
+  <!-- Steamworks.NET 2025.164.1 (standalone) — multiplayer pela Steam (Etapa 5).
+       Windows e Linux têm DLLs diferentes (empacotamento das structs e nome da biblioteca nativa):
+       a exportação Linux (RuntimeIdentifier linux-x64) usa ThirdParty\Steamworks\Linux\. A API é a mesma. -->
+  <PropertyGroup>
+    <AbLinux Condition="'$(GodotTargetPlatform)' == 'linuxbsd' Or $(RuntimeIdentifier.StartsWith('linux'))">true</AbLinux>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(AbLinux)' != 'true'">
     <Reference Include="Steamworks.NET">
       <HintPath>ThirdParty\Steamworks\Steamworks.NET.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <None Include="ThirdParty\Steamworks\steam_api64.dll" Link="steam_api64.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AbLinux)' == 'true'">
+    <Reference Include="Steamworks.NET">
+      <HintPath>ThirdParty\Steamworks\Linux\Steamworks.NET.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <None Include="ThirdParty\Steamworks\Linux\libsteam_api.so" Link="libsteam_api.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

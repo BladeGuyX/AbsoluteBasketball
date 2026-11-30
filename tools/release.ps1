@@ -3,8 +3,8 @@
 #
 # 1. Lê a versão de Scripts\Core\GameVersion.cs (Number) -> tag "v<Number>". Suba o número antes de publicar.
 # 2. Roda o tools\build.ps1 (compila, testa, exporta), a menos que -SkipBuild.
-# 3. Compacta Build\ (sem tuning.json) em dist\AbsoluteBasketball-windows.zip.
-# 4. git push e cria a release com o .zip (gh release create).
+# 3. Compacta Build\ (sem tuning.json) em dist\AbsoluteBasketball-windows.zip e Build\linux em dist\AbsoluteBasketball-linux.tar.gz.
+# 4. git push e cria a release com os dois pacotes (gh release create).
 param([string]$Notes = "", [switch]$SkipBuild)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -31,13 +31,21 @@ if (-not (Test-Path "Build\AbsoluteBasketball.exe")) { throw "Build\AbsoluteBask
 New-Item -ItemType Directory -Force dist | Out-Null
 $zip = "dist\AbsoluteBasketball-windows.zip"
 if (Test-Path $zip) { Remove-Item $zip }
-$items = Get-ChildItem Build -Force | Where-Object { $_.Name -notin @("tuning.json", "tuning.old.json", "tuning.defaults.json", ".gdignore") }
+$items = Get-ChildItem Build -Force | Where-Object { $_.Name -notin @("tuning.json", "tuning.old.json", "tuning.defaults.json", ".gdignore", "linux") }
 Compress-Archive -Path $items.FullName -DestinationPath $zip -CompressionLevel Optimal
 Write-Host ("zip: {0:0.0} MB" -f ((Get-Item $zip).Length / 1MB))
 
-if (-not $Notes) { $Notes = "Absolute Basketball $tag. Quem já tem o jogo: menu principal -> Atualizar. Primeira vez: baixe o .zip, extraia numa pasta e abra AbsoluteBasketball.exe (Steam aberta para jogar online)." }
+# Linux: .tar.gz (guarda a permissão de execução, que o .zip do Windows perde)
+if (-not (Test-Path "Build\linux\AbsoluteBasketball.x86_64")) { throw "Build\linux\AbsoluteBasketball.x86_64 não existe" }
+$tgz = "dist\AbsoluteBasketball-linux.tar.gz"
+if (Test-Path $tgz) { Remove-Item $tgz }
+python tools\pack_linux.py Build\linux $tgz
+if ($LASTEXITCODE -ne 0) { throw "pacote linux falhou" }
+
+if (-not $Notes) { $Notes = "Absolute Basketball $tag. Quem já tem o jogo: menu principal -> Atualizar." }
+$Notes += "`n`nPrimeira vez — Windows: baixe AbsoluteBasketball-windows.zip, extraia e abra AbsoluteBasketball.exe. Linux: baixe AbsoluteBasketball-linux.tar.gz, extraia (tar -xzf AbsoluteBasketball-linux.tar.gz) e rode AbsoluteBasketball/AbsoluteBasketball.sh. Para jogar online pela Steam, deixe a Steam aberta."
 git push origin HEAD
 if ($LASTEXITCODE -ne 0) { throw "git push falhou" }
-gh release create $tag $zip --title "Absolute Basketball $tag" --notes $Notes --target (git rev-parse HEAD)
+gh release create $tag $zip $tgz --title "Absolute Basketball $tag" --notes $Notes --target (git rev-parse HEAD)
 if ($LASTEXITCODE -ne 0) { throw "gh release create falhou" }
 Write-Host "Publicado: https://github.com/BladeGuyX/AbsoluteBasketball/releases/tag/$tag" -ForegroundColor Green

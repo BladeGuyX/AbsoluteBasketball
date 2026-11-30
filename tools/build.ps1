@@ -1,4 +1,4 @@
-﻿# Gera a build jogavel em Build\AbsoluteBasketball.exe
+﻿# Gera a build jogavel em Build\AbsoluteBasketball.exe (Windows) e Build\linux\AbsoluteBasketball.x86_64 (Linux)
 # Uso:  powershell -ExecutionPolicy Bypass -File tools\build.ps1  [-SkipSmoke]
 param([switch]$SkipSmoke)
 $ErrorActionPreference = "Continue"
@@ -60,5 +60,21 @@ try {
     Copy-Item "ThirdParty\Steamworks\steam_api64.dll" "Build\" -Force
     Copy-Item "steam_appid.txt" "Build\" -Force
     Write-Host "OK -> $root\Build\AbsoluteBasketball.exe" -ForegroundColor Green
+
+    # Linux (x86_64): mesma build em Build\linux. A exportacao usa a Steamworks.NET.dll do Linux
+    # (ThirdParty\Steamworks\Linux, escolhida no .csproj) e leva o runtime .NET junto — o amigo nao instala nada.
+    Write-Host "== export linux ==" -ForegroundColor Cyan
+    New-Item -ItemType Directory -Force "Build\linux" | Out-Null
+    & $godot --headless --path . --export-release "Linux" "Build/linux/AbsoluteBasketball.x86_64" 2>&1 | Select-String "ERROR|error" | Out-Host
+    if (-not (Test-Path "Build\linux\AbsoluteBasketball.x86_64")) { throw "export linux falhou" }
+    $dataLinux = "Build\linux\data_AbsoluteBasketball_linuxbsd_x86_64"
+    $winDll = (Get-FileHash "ThirdParty\Steamworks\Steamworks.NET.dll").Hash
+    if ((Get-FileHash "$dataLinux\Steamworks.NET.dll").Hash -eq $winDll) { throw "export linux levou a Steamworks.NET.dll do Windows" }
+    Copy-Item "ThirdParty\Steamworks\Linux\libsteam_api.so" "Build\linux\" -Force
+    Copy-Item "steam_appid.txt" "Build\linux\" -Force
+    # lancador com fim de linha LF (o sh do Linux nao aceita CRLF)
+    $sh = (Get-Content "tools\linux\AbsoluteBasketball.sh" -Raw) -replace "`r", ""
+    [IO.File]::WriteAllText((Join-Path $root "Build\linux\AbsoluteBasketball.sh"), $sh, (New-Object Text.UTF8Encoding($false)))
+    Write-Host "OK -> $root\Build\linux\AbsoluteBasketball.x86_64" -ForegroundColor Green
 }
 finally { Pop-Location }

@@ -4,6 +4,17 @@ Rodar sempre pelo `Build\AbsoluteBasketball.exe`. Os mais recentes ficam no topo
 
 ---
 
+## v0.47 — versão Linux
+
+1. **Windows (você):** abra o `Build\AbsoluteBasketball.exe` e jogue uma partida rápida: tem que funcionar igual à v0.46 (nada mudou no jogo).
+2. **Steam no Windows:** com a Steam aberta, abra Online: a parte da Steam aparece normal (criar lobby/convidar).
+3. **Linux (amigo):** baixe `AbsoluteBasketball-linux.tar.gz` da release v0.47, extraia (`tar -xzf AbsoluteBasketball-linux.tar.gz`) e rode `AbsoluteBasketball/AbsoluteBasketball.sh`. O menu tem que abrir com som.
+4. **Linux, offline:** uma partida contra bots, com controle e com teclado/mouse; teste tela cheia nas Configurações.
+5. **Linux, online pela Steam:** com a Steam aberta no Linux, entre no lobby que você criar no Windows (convite ou código) e joguem uma partida. Se a Steam não aparecer, teste pelo IP direto.
+6. **Atualizar no Linux:** quando sair a v0.48, o botão "Atualizar" do menu tem que baixar e reabrir o jogo sozinho.
+
+---
+
 ## v0.46 — câmera na borda, Duelo
 
 1. **Câmera:** vá até a lateral da quadra (perto da arquibancada), fique de costas para ela e olhe bem para cima: a câmera chega mais perto de você em vez de entrar na arquibancada (antes a tela ficava tampada). Teste também perto dos postes de luz dos cantos.

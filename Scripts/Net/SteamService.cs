@@ -23,7 +23,10 @@ public static class SteamService
     static bool _tried;
     static Callback<GameOverlayActivated_t> _overlay;
 
-    /// <summary>Acha o steam_api64.dll ao lado do .exe, na pasta das DLLs C# ou em ThirdParty (editor/testes).</summary>
+    /// <summary>
+    /// Acha a biblioteca nativa da Steam ao lado do executável, na pasta das DLLs C# ou em ThirdParty (editor/testes).
+    /// Windows: steam_api64.dll. Linux: libsteam_api.so (a Steamworks.NET.dll do Linux pede "steam_api").
+    /// </summary>
     static void SetupNativeResolver()
     {
         try
@@ -31,12 +34,22 @@ public static class SteamService
             NativeLibrary.SetDllImportResolver(typeof(SteamAPI).Assembly, (name, asm, path) =>
             {
                 if (!name.Contains("steam_api", StringComparison.OrdinalIgnoreCase)) return IntPtr.Zero;
-                string file = name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? name : name + ".dll";
+                string file;
+                string sub = "";
+                if (OperatingSystem.IsWindows())
+                    file = name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? name : name + ".dll";
+                else
+                {
+                    file = Path.GetFileName(name);
+                    if (!file.StartsWith("lib")) file = "lib" + file;
+                    if (!file.EndsWith(".so")) file += ".so";
+                    sub = "Linux";
+                }
                 foreach (var dir in new[]
                 {
                     Path.GetDirectoryName(OS.GetExecutablePath()),
                     Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location),
-                    ProjectSettings.GlobalizePath("res://ThirdParty/Steamworks"),
+                    Path.Combine(ProjectSettings.GlobalizePath("res://ThirdParty/Steamworks"), sub),
                 })
                 {
                     if (string.IsNullOrEmpty(dir)) continue;
@@ -48,6 +61,9 @@ public static class SteamService
         }
         catch (InvalidOperationException) { /* já configurado */ }
     }
+
+    /// <summary>Nome do arquivo da biblioteca nativa da Steam neste sistema (para mensagens).</summary>
+    public static string NativeLibName => OperatingSystem.IsWindows() ? "steam_api64.dll" : "libsteam_api.so";
 
     public static void Init()
     {
@@ -65,7 +81,7 @@ public static class SteamService
             Initialized = result == ESteamAPIInitResult.k_ESteamAPIInitResult_OK;
             if (!Initialized) Error = $"A Steam não iniciou ({message}). A Steam está aberta?";
         }
-        catch (DllNotFoundException e) { Error = "steam_api64.dll não encontrada: " + e.Message; }
+        catch (DllNotFoundException e) { Error = NativeLibName + " não encontrada: " + e.Message; }
         catch (Exception e) { Error = "Erro ao iniciar a Steam: " + e.Message; }
         if (Initialized)
         {
@@ -101,6 +117,8 @@ public static class SteamService
     {
         if (OS.HasFeature("editor") || DisplayServer.GetName() == "headless") return false;
         if (Array.IndexOf(userArgs, "--steamoverlay") >= 0) return false;
+        // Só no Windows: no Linux o overlay entra por LD_PRELOAD quando a Steam abre o jogo, e reabrir não adianta.
+        if (!OperatingSystem.IsWindows()) return false;
         try
         {
             if (GetModuleHandle("gameoverlayrenderer64.dll") != IntPtr.Zero) return false;

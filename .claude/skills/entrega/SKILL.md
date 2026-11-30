@@ -20,7 +20,9 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1
 ```
 Compila Release e Debug, importa, roda todos os smoke tests (arremesso, E2, E3, bloqueio, E4, habilidades, rede host+cliente) e exporta
 `Build\AbsoluteBasketball.exe`. Demora alguns minutos — rode com timeout alto (600000) ou em segundo plano.
-Se um teste falhar: leia a saída, conserte e rode de novo. **Nunca diga que passou sem ver "OK -> ...Build\AbsoluteBasketball.exe".**
+Se um teste falhar: leia a saída, conserte e rode de novo. **Nunca diga que passou sem ver "OK -> ...Build\AbsoluteBasketball.exe" e "OK -> ...Build\linux\AbsoluteBasketball.x86_64".**
+**Linux (v0.47):** toda mudança tem que valer no Linux também — ver regra 6 do CLAUDE.md (sem API só do Windows, `.so` para nativas,
+nomes de arquivo com maiúsculas exatas, sh com LF).
 Teste novo para a mudança? Acrescente ao roteiro do smoke correspondente (`ScenarioPilot`, `DunkScenario`, `AbilityScenario`, `BlockScenario`).
 
 ## 4. Conferir visualmente (se mudou algo que aparece na tela)
